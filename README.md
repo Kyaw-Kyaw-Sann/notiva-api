@@ -2,7 +2,15 @@
 
 Notiva API is the Spring Boot backend for a private, AI-assisted note-taking application. It provides JWT authentication with refresh tokens, user-owned notes and categories, note images, AI writing tools and conversations, semantic search, email verification/password reset, Google OAuth, and a privacy-safe admin API.
 
-This repository contains the backend only. A Next.js frontend can use the documented REST API contract.
+This repository contains the backend only. The Next.js frontend uses the documented REST API contract.
+
+> **Related Links:** [Case Study](https://kyawkyawhsan.vercel.app/projects/notiva) · [Frontend Repo](https://github.com/Kyaw-Kyaw-Sann/notiva-web)
+
+## Preview
+
+| Notes Workspace | Editor & Contextual AI Chat |
+| --- | --- |
+| ![Notiva Workspace](https://kyawkyawhsan.vercel.app/images/projects/notiva/BS2.png) | ![Notiva Editor & AI Chat](https://kyawkyawhsan.vercel.app/images/projects/notiva/BS3.png) |
 
 ## Features
 
