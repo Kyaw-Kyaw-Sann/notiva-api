@@ -73,6 +73,7 @@ class AuthServiceRefreshTokenTest {
         assertTrue(existingToken.isUsed());
         assertEquals("new-refresh", response.refreshToken());
         assertEquals("Bearer", response.tokenType());
+        assertEquals(60_000L, response.expiresIn());
         assertFalse(response.accessToken().isBlank());
         verify(authTokenRepository, times(2)).save(any(AuthToken.class));
     }

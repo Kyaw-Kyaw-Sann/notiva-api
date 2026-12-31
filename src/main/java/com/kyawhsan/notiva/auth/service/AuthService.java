@@ -159,7 +159,7 @@ public class AuthService {
                 .generateAccessToken(new com.kyawhsan.notiva.security.CustomUserDetails(user));
         String refreshToken = issueRefreshToken(user);
 
-        return new LoginResponse(accessToken, refreshToken, "Bearer", jwtService.getExpiration() / 1000,
+        return new LoginResponse(accessToken, refreshToken, "Bearer", jwtService.getExpiration(),
                 UserResponse.from(user));
     }
 
@@ -183,7 +183,7 @@ public class AuthService {
         String refreshToken = issueRefreshToken(user);
 
         return new RefreshTokenResponse(accessToken, refreshToken, "Bearer",
-                jwtService.getExpiration() / 1000);
+                jwtService.getExpiration());
     }
 
     @Transactional

@@ -45,11 +45,14 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         }
 
         String accessToken = jwtService.generateAccessToken(new CustomUserDetails(user));
+        String refreshToken = googleOAuthService.issueRefreshToken(user);
+        long expiresIn = jwtService.getExpiration();
 
         invalidateOAuthSession(request);
 
         String redirectUrl = UriComponentsBuilder.fromUriString(frontendCallbackUrl)
-                .fragment("access_token={token}").buildAndExpand(accessToken).toUriString();
+                .fragment("access_token={accessToken}&refresh_token={refreshToken}&expires_in={expiresIn}")
+                .buildAndExpand(accessToken, refreshToken, expiresIn).toUriString();
 
         response.sendRedirect(redirectUrl);
     }
