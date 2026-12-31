@@ -190,13 +190,13 @@ Start Google sign-in by navigating the browser (not by an AJAX request) to:
 GET /oauth2/authorization/google
 ```
 
-After a successful Google callback, the backend redirects to `OAUTH2_FRONTEND_CALLBACK_URL` (default: `http://localhost:3000/oauth2/callback`) with the access token in the URL fragment:
+After a successful Google callback, the backend redirects to `OAUTH2_FRONTEND_CALLBACK_URL` (default: `http://localhost:3000/oauth2/callback`) with the access token, rotating refresh token, and expiry (milliseconds) in the URL fragment:
 
 ```text
-/oauth2/callback#access_token=eyJ...
+/oauth2/callback#access_token=eyJ...&refresh_token=...&expires_in=900000
 ```
 
-On failure it redirects with `?error=Google%20authentication%20failed`. This flow currently returns an **access token only**, not a refresh token. The Next.js callback page must read the fragment client-side, remove it from browser history immediately, and obtain the user with `GET /api/auth/me` before entering the app.
+On failure it redirects with `?error=Google%20authentication%20failed`. The Next.js callback page must read the fragment client-side, remove it from browser history immediately, persist the tokens, and obtain the user with `GET /api/auth/me` before entering the app.
 
 ---
 

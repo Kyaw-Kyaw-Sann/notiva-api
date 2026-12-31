@@ -92,7 +92,7 @@ To use every AI feature, also configure:
 
 ```text
 GROQ_API_KEY
-GROQ_MODEL=groq/compound-mini
+GROQ_MODEL=openai/gpt-oss-20b
 VOYAGE_API_KEY
 VOYAGE_MODEL=voyage-4-lite
 ```
