@@ -7,6 +7,7 @@ import com.kyawhsan.notiva.ai.repository.NoteChunkJdbcRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,26 +36,48 @@ public class NoteEmbeddingService {
         }
     }
 
+    @Async
+    public void synchronizeNoteAsync(
+            Long noteId,
+            Long userId,
+            String title,
+            String plainText) {
+        try {
+            synchronizeNoteData(noteId, userId, title, plainText);
+        } catch (RuntimeException exception) {
+            log.warn("Unable to asynchronously synchronize embeddings for note {}: {}", noteId,
+                    exception.getMessage());
+        }
+    }
+
     @Transactional
     public void synchronizeNote(
             Note note) {
-        List<NoteChunkData> chunks = noteChunker.chunk(note.getPlainText());
+        synchronizeNoteData(note.getId(), note.getUser().getId(), note.getTitle(),
+                note.getPlainText());
+    }
+
+    private void synchronizeNoteData(
+            Long noteId,
+            Long userId,
+            String title,
+            String plainText) {
+        List<NoteChunkData> chunks = noteChunker.chunk(plainText);
 
         if (chunks.isEmpty()) {
-            noteChunkJdbcRepository.deleteAllByNoteId(note.getId());
+            noteChunkJdbcRepository.deleteAllByNoteId(noteId);
 
             return;
         }
 
-        List<String> embeddingTexts = chunks.stream().map(chunk -> buildEmbeddingText(note, chunk))
-                .toList();
+        List<String> embeddingTexts = chunks.stream()
+                .map(chunk -> buildEmbeddingText(title, chunk)).toList();
 
         EmbeddingBatchResult result = embeddingClient.embedDocuments(embeddingTexts);
 
-        noteChunkJdbcRepository.deleteAllByNoteId(note.getId());
+        noteChunkJdbcRepository.deleteAllByNoteId(noteId);
 
-        noteChunkJdbcRepository.saveAll(note.getId(), note.getUser().getId(), chunks,
-                result.vectors());
+        noteChunkJdbcRepository.saveAll(noteId, userId, chunks, result.vectors());
     }
 
     @Transactional
@@ -80,22 +103,22 @@ public class NoteEmbeddingService {
     }
 
     private String buildEmbeddingText(
-            Note note,
+            String title,
             NoteChunkData chunk) {
         return """
                 Note title: %s
 
                 Note content:
                 %s
-                """.formatted(resolveNoteTitle(note), chunk.content());
+                """.formatted(resolveNoteTitle(title), chunk.content());
     }
 
     private String resolveNoteTitle(
-            Note note) {
-        if (note.getTitle() == null || note.getTitle().isBlank()) {
+            String title) {
+        if (title == null || title.isBlank()) {
             return "Untitled Note";
         }
 
-        return note.getTitle().trim();
+        return title.trim();
     }
 }

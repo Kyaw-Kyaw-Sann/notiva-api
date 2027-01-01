@@ -4,23 +4,39 @@ import com.kyawhsan.notiva.common.exception.EmailSendingException;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class EmailService {
 
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+
     private final JavaMailSender mailSender;
 
     @Value("${app.mail.from}")
     private String fromEmail;
+
+    @Value("${app.mail.brevo.api-key:}")
+    private String brevoApiKey;
+
+    @Value("${app.mail.brevo.base-url:https://api.brevo.com/v3}")
+    private String brevoBaseUrl;
 
     @Value("${app.backend-url}")
     private String backendUrl;
@@ -85,6 +101,11 @@ public class EmailService {
             String subject,
             String plainText,
             String html) {
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            sendViaBrevo(recipientEmail, subject, plainText, html);
+            return;
+        }
+
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true,
@@ -97,6 +118,46 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (MessagingException | RuntimeException exception) {
+            throw new EmailSendingException("Unable to send email", exception);
+        }
+    }
+
+    private void sendViaBrevo(
+            String recipientEmail,
+            String subject,
+            String plainText,
+            String html) {
+        if (fromEmail == null || fromEmail.isBlank()) {
+            throw new EmailSendingException("Email sender address is not configured");
+        }
+
+        try {
+            SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+            requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+            requestFactory.setReadTimeout(Duration.ofSeconds(15));
+
+            String baseUrl = (brevoBaseUrl == null || brevoBaseUrl.isBlank())
+                    ? "https://api.brevo.com/v3"
+                    : brevoBaseUrl.replaceAll("/+$", "");
+
+            RestClient client = RestClient.builder()
+                    .baseUrl(baseUrl)
+                    .requestFactory(requestFactory)
+                    .defaultHeader("api-key", brevoApiKey.trim())
+                    .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
+                    .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                    .build();
+
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of("name", "Notiva", "email", fromEmail.trim()),
+                    "to", List.of(Map.of("email", recipientEmail)),
+                    "subject", subject,
+                    "htmlContent", html,
+                    "textContent", plainText);
+
+            client.post().uri("/smtp/email").body(payload).retrieve().toBodilessEntity();
+        } catch (RuntimeException exception) {
+            log.warn("Brevo email delivery failed: {}", exception.getClass().getSimpleName());
             throw new EmailSendingException("Unable to send email", exception);
         }
     }

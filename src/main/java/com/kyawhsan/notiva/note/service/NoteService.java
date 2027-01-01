@@ -31,6 +31,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -73,7 +75,7 @@ public class NoteService {
 
         Note savedNote = noteRepository.save(note);
 
-        noteEmbeddingService.synchronizeNoteSafely(savedNote);
+        scheduleEmbeddingSync(savedNote);
 
         return NoteResponse.from(savedNote);
     }
@@ -145,7 +147,7 @@ public class NoteService {
         }
 
         if (embeddingContentChanged) {
-            noteEmbeddingService.synchronizeNoteSafely(updatedNote);
+            scheduleEmbeddingSync(updatedNote);
         }
 
         return NoteResponse.from(updatedNote);
@@ -250,9 +252,30 @@ public class NoteService {
 
         trimNoteVersions(note);
 
-        noteEmbeddingService.synchronizeNoteSafely(restoredNote);
+        scheduleEmbeddingSync(restoredNote);
 
         return NoteResponse.from(restoredNote);
+    }
+
+    private void scheduleEmbeddingSync(
+            Note note) {
+        Long noteId = note.getId();
+        Long userId = note.getUser().getId();
+        String title = note.getTitle();
+        String plainText = note.getPlainText();
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            noteEmbeddingService.synchronizeNoteAsync(noteId, userId, title,
+                                    plainText);
+                        }
+                    });
+        } else {
+            noteEmbeddingService.synchronizeNoteAsync(noteId, userId, title, plainText);
+        }
     }
 
     @Transactional
